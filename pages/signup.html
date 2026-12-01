@@ -1,0 +1,91 @@
+<html>
+<head>
+    <title>Sign Up</title>
+    <link rel="stylesheet" href="/IAS.css">
+</head>
+<body>
+
+    <div class="container">
+
+        <h1 class="title">Sign Up</h1>
+        <p class="subtitle">Create your account to get started.</p>
+
+        <form id="signupForm" action="/signup" method="post">
+
+            <label for="username">Username</label>
+            <input class="inputField" id="username" name="username" type="text"
+                   placeholder="Username" maxlength="20">
+
+            <label for="password">Password</label>
+
+            <div class="passwordContainer">
+                <input class="inputField" id="password" name="password"
+                       type="password" placeholder="Password" maxlength="64">
+
+                <button type="button"
+                        id="signupToggle"
+                        onclick="togglePassword('password', 'signupToggle')">
+                    Show
+                </button>
+            </div>
+
+            <label for="confirmPassword">Retype Password</label>
+
+            <div class="passwordContainer">
+                <input class="inputField" id="confirmPassword"
+                       name="confirmPassword" type="password"
+                       placeholder="Retype password" maxlength="64">
+
+                <button type="button"
+                        id="confirmToggle"
+                        onclick="togglePassword('confirmPassword', 'confirmToggle')">
+                    Show
+                </button>
+            </div>
+
+            <div class="rules">
+                <p>Your password must have:</p>
+                <ul>
+                    <li>At least 8 characters</li>
+                    <li>At least one uppercase & lowercase letter</li>
+                    <li>At least one number (0-9) & special characters (! @ # $ %)</li>
+                    <li>There should be no spaces</li>
+                    <li>Not the same as your username</li>
+                </ul>
+            </div>
+
+            <details class="terms">
+                <summary>Terms and Conditions</summary>
+                <ol>
+                    <li>Your username and password are saved only for this school project.</li>
+                    <li>Keep your password private and do not share it with anyone.</li>
+                    <li>Your account details will not be given to other people.</li>
+                    <li>Do not use this system for anything illegal or harmful.</li>
+                    <li>Too many wrong password tries will lock your account for a short time.</li>
+                </ol>
+            </details>
+
+            <label class="checkLabel">
+                <input type="checkbox" id="terms" name="terms" onclick="toggleButton()">
+                I agree to the Terms and Conditions
+            </label>
+
+            <button class="button" id="signupButton" type="submit" disabled>
+                Create Account
+            </button>
+
+        </form>
+
+        <p id="message"></p>
+
+        <p class="switch">
+            Already have an account?
+            <a href="/">Login</a>
+        </p>
+
+    </div>
+
+    <script src="/IAS.js"></script>
+
+</body>
+</html>

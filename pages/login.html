@@ -1,0 +1,50 @@
+<html>
+<head>
+    <title>Login</title>
+    <link rel="stylesheet" href="/IAS.css">
+</head>
+<body>
+
+    <div class="container">
+
+        <h1 class="title">Login</h1>
+        <p class="subtitle">Welcome back! Please login to your account.</p>
+
+        <form action="/login" method="post">
+
+            <label for="username">Username</label>
+            <input class="inputField" id="username" name="username" type="text"
+                   placeholder="Username" maxlength="20">
+
+            <label for="password">Password</label>
+
+            <div class="passwordContainer">
+                <input class="inputField" id="password" name="password"
+                       type="password" placeholder="Password" maxlength="64">
+
+                <button type="button"
+                        id="loginToggle"
+                        onclick="togglePassword('password', 'loginToggle')">
+                    Show
+                </button>
+            </div>
+
+            <button class="button" id="loginButton" type="submit">
+                Login
+            </button>
+
+        </form>
+
+        <p id="message"></p>
+
+        <p class="switch">
+            Don't have an account?
+            <a href="/signup">Sign up</a>
+        </p>
+
+    </div>
+
+    <script src="/IAS.js"></script>
+
+</body>
+</html>

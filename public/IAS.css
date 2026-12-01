@@ -1,0 +1,168 @@
+body {
+    font-family: Arial, sans-serif;
+    background-color: black;
+    margin: 0;
+    padding: 40px 20px;
+    color: white;
+}
+
+.container {
+    background: black;
+    width: 450px;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 80px auto;
+    padding: 25px;
+    border: 1px solid #1e90ff;
+    border-radius: 10px;
+}
+
+.title {
+    font-size: 22px;
+    text-align: center;
+    color: white;
+    margin-bottom: 5px;
+}
+
+.subtitle {
+    text-align: center;
+    font-size: 14px;
+    color: #aaa;
+    margin-bottom: 25px;
+}
+
+label {
+    font-size: 14px;
+}
+
+.inputField {
+    width: 100%;
+    height: 40px;
+    padding: 10px;
+    box-sizing: border-box;
+    border: 1px solid #444;
+    border-radius: 5px;
+    font-size: 14px;
+    margin-top: 8px;
+    margin-bottom: 15px;
+    background-color: black;
+    color: white;
+}
+
+.inputField:focus {
+    outline: none;
+    border-color: #1e90ff;
+}
+
+.passwordContainer {
+    position: relative;
+    width: 100%;
+}
+
+.passwordContainer .inputField {
+    padding-right: 65px;
+}
+
+.passwordContainer button {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #1e90ff;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.hint {
+    font-size: 12px;
+    color: #aaa;
+    margin-top: 0;
+}
+
+.terms {
+    font-size: 12px;
+    color: #aaa;
+    margin-bottom: 15px;
+}
+
+.terms summary {
+    cursor: pointer;
+    color: #1e90ff;
+}
+
+.checkLabel {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.button {
+    width: 100%;
+    height: 40px;
+    background-color: #1e90ff;
+    color: black;
+    border: none;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 5px;
+}
+
+.button:hover {
+    background-color: #4da6ff;
+}
+
+.button:disabled {
+    background-color: #333;
+    color: #777;
+    cursor: not-allowed;
+}
+
+.button:disabled:hover {
+    background-color: #333;
+}
+
+#message {
+    text-align: center;
+    font-size: 14px;
+    margin-top: 15px;
+    min-height: 18px;
+}
+
+.error {
+    color: #ff5555;
+}
+
+.success {
+    color: #4cd964;
+}
+
+.switch {
+    text-align: center;
+    font-size: 14px;
+    color: #aaa;
+    margin-bottom: 0;
+}
+
+a {
+    color: #4da6ff;
+}
+
+.rules {
+    font-size: 12px;
+    color: #aaa;
+    margin-bottom: 15px;
+}
+
+.rules p {
+    margin: 0 0 5px 0;
+}
+
+.rules ul {
+    margin: 0;
+    padding-left: 18px;
+}
