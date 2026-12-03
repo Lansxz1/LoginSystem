@@ -1,144 +1,113 @@
-let timer = null;
-
-const eyeOpen =
-    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-    '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>' +
-    '<circle cx="12" cy="12" r="3"/></svg>';
-
-const eyeClosed =
-    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-    '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>' +
-    '<line x1="1" y1="1" x2="23" y2="23"/></svg>';
-
 function showMessage(text, type) {
     const message = document.getElementById("message");
+
+    if (!message) return;
+
     message.textContent = text;
-    message.className = type;
+    message.className = type || "";
+}
+
+const EYE =
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="2" aria-hidden="true">' +
+    '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>' +
+    '<circle cx="12" cy="12" r="3"/>';
+
+// Open eye while the password is visible, crossed-out eye while it is hidden.
+function setEye(button, visible) {
+    button.innerHTML = EYE + (visible ? "" : '<path d="M4 4l16 16"/>') + "</svg>";
+    button.setAttribute("aria-label", visible ? "Hide password" : "Show password");
 }
 
 function togglePassword(inputId, buttonId) {
-    const input = document.getElementById(inputId);
-    const button = document.getElementById(buttonId);
+    const passwordInput = document.getElementById(inputId);
+    const toggleButton = document.getElementById(buttonId);
 
-    if (input.type === "password") {
-        input.type = "text";
-        button.innerHTML = eyeClosed;
+    if (!passwordInput || !toggleButton) return;
+
+    if (passwordInput.type === "password") {
+        passwordInput.type = "text";
+        setEye(toggleButton, true);
     } else {
-        input.type = "password";
-        button.innerHTML = eyeOpen;
-    }
-}
-
-function hidePasswords() {
-    const inputs = document.querySelectorAll(".passwordContainer input");
-    const buttons = document.querySelectorAll(".passwordContainer button");
-
-    for (let i = 0; i < inputs.length; i++) {
-        inputs[i].type = "password";
-        buttons[i].innerHTML = eyeOpen;
+        passwordInput.type = "password";
+        setEye(toggleButton, false);
     }
 }
 
 function toggleButton() {
     const signupButton = document.getElementById("signupButton");
     const terms = document.getElementById("terms");
+
+    if (!signupButton || !terms) return;
+
     signupButton.disabled = !terms.checked;
 }
 
-function sendToServer(url, data, whenDone) {
-    fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-    })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(whenDone)
-        .catch(function () {
-            showMessage("Cannot reach the server.", "error");
-        });
+document.querySelectorAll(".passwordContainer button").forEach(function (button) {
+    setEye(button, false);
+});
+
+const params = new URLSearchParams(window.location.search);
+
+if (params.get("message")) {
+    showMessage(params.get("message"), params.get("type"));
 }
 
-function startCountdown(seconds) {
-    const loginButton = document.getElementById("loginButton");
-    let secondsLeft = seconds;
+// Login page: keep the username. The password box stays empty.
+if (document.getElementById("loginButton") && params.get("username")) {
+    document.getElementById("username").value = params.get("username");
+    document.getElementById("password").focus();
+}
 
-    if (timer !== null) {
-        clearInterval(timer);
-    }
+// Show a live countdown while the account is locked.
+const lockedUntil = Number(params.get("until"));
 
-    loginButton.disabled = true;
+if (lockedUntil) {
+    const showCountdown = function () {
+        const seconds = Math.ceil((lockedUntil - Date.now()) / 1000);
 
-    function tick() {
-        if (secondsLeft <= 0) {
+        if (seconds <= 0) {
             clearInterval(timer);
-            timer = null;
-            loginButton.disabled = false;
             showMessage("You can try again now.", "success");
             return;
         }
 
-        const word = secondsLeft === 1 ? "second" : "seconds";
-        showMessage("Account locked. Please try again after " + secondsLeft + " " + word + ".", "error");
-        secondsLeft--;
-    }
-
-    tick();
-    timer = setInterval(tick, 1000);
-}
-
-function login(event) {
-    event.preventDefault();
-
-    const username = document.getElementById("username").value.trim();
-    const password = document.getElementById("password").value;
-
-    if (username === "" || password === "") {
-        showMessage("Please fill in all fields.", "error");
-        return;
-    }
-
-    sendToServer("/login", { username: username, password: password }, function (result) {
-        if (result.success) {
-            window.location.href = "/logout";
-            return;
-        }
-
-        document.getElementById("password").value = "";
-        hidePasswords();
-
-        if (result.secondsLeft > 0) {
-            startCountdown(result.secondsLeft);
-        } else {
-            showMessage(result.message, "error");
-        }
-    });
-}
-
-function signup(event) {
-    event.preventDefault();
-
-    const data = {
-        username: document.getElementById("username").value,
-        password: document.getElementById("password").value,
-        confirmPassword: document.getElementById("confirmPassword").value,
-        terms: document.getElementById("terms").checked
+        const word = seconds === 1 ? "second" : "seconds";
+        const reason = params.get("reason") === "guess"
+            ? "Too many attempts." : "Account locked.";
+        showMessage(reason + " You can try again after " +
+                    seconds + " " + word + ".", "error");
     };
 
-    sendToServer("/signup", data, function (result) {
-        if (result.success) {
-            document.getElementById("signupForm").reset();
-            hidePasswords();
-            toggleButton();
-            showMessage(result.message, "success");
-        } else {
-            showMessage(result.message, "error");
+    const timer = setInterval(showCountdown, 1000);
+    showCountdown();
+}
+
+// Sign up page: send the form without reloading, so nothing typed is cleared.
+const signupForm = document.getElementById("signupForm");
+
+if (signupForm) {
+    signupForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        try {
+            const response = await fetch("/signup", {
+                method: "POST",
+                body: new URLSearchParams(new FormData(signupForm))
+            });
+            const result = new URL(response.url).searchParams;
+
+            showMessage(result.get("message"), result.get("type"));
+
+            if (result.get("type") === "success") {
+                signupForm.reset();
+                toggleButton();
+            }
+        } catch (error) {
+            showMessage("Could not reach the server.", "error");
         }
     });
 }
-
-hidePasswords();
 
 if (document.getElementById("signupButton")) {
     toggleButton();
