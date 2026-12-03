@@ -65,15 +65,15 @@ label {
 
 .passwordContainer button {
     position: absolute;
-    right: 10px;
-    top: 50%;
+    right: 12px;
+    top: 28px;
     transform: translateY(-50%);
     background: none;
     border: none;
     color: #1e90ff;
     cursor: pointer;
-    font-size: 12px;
-    font-weight: bold;
+    padding: 0;
+    display: flex;
 }
 
 .hint {
