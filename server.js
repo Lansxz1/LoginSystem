@@ -134,7 +134,7 @@ function sendPage(res, fileName) {
 
 const MAX_TRIES = 5;
 const LOCK_SECONDS = 30;
-const MAX_GUESSES = 10;
+const MAX_GUESSES = 5;
 
 const guesses = new Map();
 
@@ -144,7 +144,13 @@ function blockGuessing(res, username, until) {
 }
 
 function goBack(res, page, message, type, extra) {
-    const params = new URLSearchParams({ message: message, type: type, ...extra });
+    const info = { ...extra };
+
+    if (info.until) {
+        info.wait = Math.max(1, Math.ceil((info.until - Date.now()) / 1000));
+    }
+
+    const params = new URLSearchParams({ message: message, type: type, ...info });
     res.redirect(page + "?" + params.toString());
 }
 

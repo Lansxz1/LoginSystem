@@ -57,8 +57,8 @@ if (document.getElementById("loginButton") && params.get("username")) {
     document.getElementById("password").focus();
 }
 
-const lockedUntil = Number(params.get("until"));
-
+const waitSeconds = Number(params.get("wait"));
+const lockedUntil = waitSeconds ? Date.now() + waitSeconds * 1000 : 0;
 if (lockedUntil) {
     const showCountdown = function () {
         const seconds = Math.ceil((lockedUntil - Date.now()) / 1000);
