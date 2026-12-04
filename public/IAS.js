@@ -13,7 +13,6 @@ const EYE =
     '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>' +
     '<circle cx="12" cy="12" r="3"/>';
 
-// Open eye while the password is visible, crossed-out eye while it is hidden.
 function setEye(button, visible) {
     button.innerHTML = EYE + (visible ? "" : '<path d="M4 4l16 16"/>') + "</svg>";
     button.setAttribute("aria-label", visible ? "Hide password" : "Show password");
@@ -53,13 +52,11 @@ if (params.get("message")) {
     showMessage(params.get("message"), params.get("type"));
 }
 
-// Login page: keep the username. The password box stays empty.
 if (document.getElementById("loginButton") && params.get("username")) {
     document.getElementById("username").value = params.get("username");
     document.getElementById("password").focus();
 }
 
-// Show a live countdown while the account is locked.
 const lockedUntil = Number(params.get("until"));
 
 if (lockedUntil) {
@@ -83,7 +80,6 @@ if (lockedUntil) {
     showCountdown();
 }
 
-// Sign up page: send the form without reloading, so nothing typed is cleared.
 const signupForm = document.getElementById("signupForm");
 
 if (signupForm) {
