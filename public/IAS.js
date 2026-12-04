@@ -59,12 +59,18 @@ if (document.getElementById("loginButton") && params.get("username")) {
 
 const waitSeconds = Number(params.get("wait"));
 const lockedUntil = waitSeconds ? Date.now() + waitSeconds * 1000 : 0;
+
 if (lockedUntil) {
+    const loginButton = document.getElementById("loginButton");
+
+    if (loginButton) loginButton.disabled = true;
+
     const showCountdown = function () {
         const seconds = Math.ceil((lockedUntil - Date.now()) / 1000);
 
         if (seconds <= 0) {
             clearInterval(timer);
+            if (loginButton) loginButton.disabled = false;
             showMessage("You can try again now.", "success");
             return;
         }
