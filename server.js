@@ -1,3 +1,4 @@
+
 const express = require("express");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
@@ -5,6 +6,9 @@ const Database = require("better-sqlite3");
 const path = require("path");
 
 const app = express();
+
+app.set("trust proxy", 1);
+
 const db = new Database("database.db");
 
 db.exec(
@@ -18,11 +22,17 @@ db.exec(
 
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static("public"));
+
 app.use(session({
-    secret: "change-this-to-any-long-random-text",
+    secret: process.env.SESSION_SECRET || "change-this-to-any-long-random-text",
     resave: false,
     saveUninitialized: false,
-    cookie: { httpOnly: true }
+    cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 24 * 60 * 60 * 1000
+    }
 }));
 
 function sendPage(res, fileName) {
@@ -208,6 +218,8 @@ app.post("/logout", function (req, res) {
     });
 });
 
-app.listen(3000, function () {
-    console.log("Server running at http://localhost:3000");
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, "0.0.0.0", function () {
+    console.log("Server running on port " + PORT);
 });
