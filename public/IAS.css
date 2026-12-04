@@ -166,3 +166,57 @@ a {
     margin: 0;
     padding-left: 18px;
 }
+
+.container.wide {
+    width: 900px;
+}
+
+.sectionTitle {
+    font-size: 16px;
+    color: #1e90ff;
+    margin: 25px 0 8px 0;
+}
+
+.tableWrap {
+    overflow-x: auto;
+}
+
+.dataTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.dataTable th,
+.dataTable td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #333;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.dataTable th {
+    color: #1e90ff;
+    border-bottom: 1px solid #1e90ff;
+}
+
+.dataTable tr.me {
+    background: #0a2540;
+    font-weight: bold;
+}
+
+.evGood {
+    color: #4cd964;
+    font-weight: bold;
+}
+
+.evBad {
+    color: #ff5555;
+    font-weight: bold;
+}
+
+.evWarn {
+    color: #ffb020;
+    font-weight: bold;
+}

@@ -2,26 +2,31 @@
     <head>
         <title>Logout</title>
         <link rel="stylesheet" href="/IAS.css">
-        <style>
-            .userTable { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
-            .userTable th, .userTable td { padding: 6px 8px; border-bottom: 1px solid #ccc; text-align: left; }
-            .userTable tr.me { font-weight: bold; background: rgba(0, 128, 0, 0.12); }
-            .tableWrap { overflow-x: auto; }
-        </style>
     </head>
     <body>
 
-        <div class="container">
+        <div class="container wide">
 
             <h1 class="title">You are logged in.</h1>
             <p class="subtitle" id="who">Loading...</p>
 
+            <h2 class="sectionTitle">Accounts</h2>
             <div class="tableWrap">
-                <table class="userTable">
+                <table class="dataTable">
                     <thead>
                         <tr><th>#</th><th>Username</th><th>Created</th><th>Last login</th></tr>
                     </thead>
                     <tbody id="userRows"></tbody>
+                </table>
+            </div>
+
+            <h2 class="sectionTitle">Audit log (latest 50)</h2>
+            <div class="tableWrap">
+                <table class="dataTable">
+                    <thead>
+                        <tr><th>Time</th><th>User</th><th>Event</th><th>Details</th><th>IP</th></tr>
+                    </thead>
+                    <tbody id="auditRows"></tbody>
                 </table>
             </div>
 
@@ -34,42 +39,82 @@
                 return ms ? new Date(ms).toLocaleString() : "-";
             }
 
-            function addCell(row, text) {
+            function addCell(row, text, className) {
                 const cell = document.createElement("td");
                 cell.textContent = text;
+                if (className) cell.className = className;
                 row.appendChild(cell);
             }
 
-            fetch("/api/users")
-                .then(function (response) {
-                    if (!response.ok) throw new Error("not logged in");
-                    return response.json();
-                })
-                .then(function (data) {
-                    document.getElementById("who").textContent =
-                        "Signed in as " + data.me + " - " + data.users.length +
-                        (data.users.length === 1 ? " account" : " accounts") +
-                        " in the database";
+            function eventClass(event) {
+                if (event === "LOGIN_SUCCESS" || event === "SIGNUP") return "evGood";
+                if (event === "LOGIN_FAILED") return "evBad";
+                if (event === "ACCOUNT_LOCKED" || event === "LOGIN_BLOCKED") return "evWarn";
+                return "";
+            }
 
-                    const body = document.getElementById("userRows");
+            function loadUsers() {
+                return fetch("/api/users")
+                    .then(function (response) {
+                        if (!response.ok) throw new Error("not logged in");
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        document.getElementById("who").textContent =
+                            "Signed in as " + data.me + " - " + data.users.length +
+                            (data.users.length === 1 ? " account" : " accounts") +
+                            " in the database";
 
-                    data.users.forEach(function (user) {
-                        const row = document.createElement("tr");
-                        const isMe = user.username.toLowerCase() === data.me.toLowerCase();
+                        const body = document.getElementById("userRows");
 
-                        if (isMe) row.className = "me";
+                        data.users.forEach(function (user) {
+                            const row = document.createElement("tr");
+                            const isMe = user.username.toLowerCase() === data.me.toLowerCase();
 
-                        addCell(row, user.id);
-                        addCell(row, user.username + (isMe ? " (you)" : ""));
-                        addCell(row, formatTime(user.createdAt));
-                        addCell(row, formatTime(user.lastLogin));
-                        body.appendChild(row);
+                            if (isMe) row.className = "me";
+
+                            addCell(row, user.id);
+                            addCell(row, user.username + (isMe ? " (you)" : ""));
+                            addCell(row, formatTime(user.createdAt));
+                            addCell(row, formatTime(user.lastLogin));
+                            body.appendChild(row);
+                        });
+                    })
+                    .catch(function () {
+                        document.getElementById("who").textContent =
+                            "Could not load the user list.";
                     });
-                })
-                .catch(function () {
-                    document.getElementById("who").textContent =
-                        "Could not load the user list.";
-                });
+            }
+
+            function loadAudit() {
+                fetch("/api/audit")
+                    .then(function (response) {
+                        if (!response.ok) throw new Error("failed");
+                        return response.json();
+                    })
+                    .then(function (events) {
+                        const body = document.getElementById("auditRows");
+
+                        events.forEach(function (item) {
+                            const row = document.createElement("tr");
+
+                            addCell(row, formatTime(item.createdAt));
+                            addCell(row, item.username || "-");
+                            addCell(row, item.event, eventClass(item.event));
+                            addCell(row, item.detail || "-");
+                            addCell(row, item.ip || "-");
+                            body.appendChild(row);
+                        });
+                    })
+                    .catch(function () {
+                        const row = document.createElement("tr");
+                        addCell(row, "Could not load the audit log.");
+                        document.getElementById("auditRows").appendChild(row);
+                    });
+            }
+
+            loadUsers();
+            loadAudit();
         </script>
     </body>
 </html>

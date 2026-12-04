@@ -54,6 +54,15 @@ async function setupDatabase() {
         );
         await query("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower " +
                     "ON users (LOWER(username))");
+        await query(
+            "CREATE TABLE IF NOT EXISTS audit_log (" +
+            "id SERIAL PRIMARY KEY, " +
+            "username TEXT, " +
+            "event TEXT NOT NULL, " +
+            "detail TEXT, " +
+            "ip TEXT, " +
+            "created_at BIGINT NOT NULL)"
+        );
     } else {
         await query(
             "CREATE TABLE IF NOT EXISTS users (" +
@@ -64,6 +73,15 @@ async function setupDatabase() {
             "locked_until INTEGER DEFAULT 0, " +
             "created_at INTEGER DEFAULT 0, " +
             "last_login INTEGER DEFAULT 0)"
+        );
+        await query(
+            "CREATE TABLE IF NOT EXISTS audit_log (" +
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+            "username TEXT, " +
+            "event TEXT NOT NULL, " +
+            "detail TEXT, " +
+            "ip TEXT, " +
+            "created_at INTEGER NOT NULL)"
         );
         for (const column of ["created_at", "last_login"]) {
             try {
@@ -98,6 +116,17 @@ if (usePostgres) {
 }
 
 app.use(session(sessionOptions));
+
+async function audit(req, username, event, detail) {
+    try {
+        await query(
+            "INSERT INTO audit_log (username, event, detail, ip, created_at) " +
+            "VALUES (?, ?, ?, ?, ?)",
+            [username || "", event, detail || "", req.ip || "", Date.now()]);
+    } catch (error) {
+        console.error("Audit log failed:", error);
+    }
+}
 
 function sendPage(res, fileName) {
     res.sendFile(path.join(__dirname, "pages", fileName));
@@ -179,6 +208,7 @@ app.post("/login", async function (req, res) {
     const guess = guesses.get(req.ip) || { count: 0, until: 0 };
 
     if (guess.until > Date.now()) {
+        await audit(req, username, "LOGIN_BLOCKED", "Too many attempts from this IP");
         return blockGuessing(res, username, guess.until);
     }
 
@@ -187,6 +217,7 @@ app.post("/login", async function (req, res) {
     const user = rows[0];
 
     if (user && Number(user.locked_until) > Date.now()) {
+        await audit(req, user.username, "LOGIN_BLOCKED", "Account is locked");
         return goBack(res, "/", "Account locked.", "error",
                       { username: username, until: Number(user.locked_until) });
     }
@@ -197,6 +228,7 @@ app.post("/login", async function (req, res) {
             "WHERE id = ?", [Date.now(), user.id]);
 
         req.session.username = user.username;
+        await audit(req, user.username, "LOGIN_SUCCESS", "");
         return res.redirect("/welcome");
     }
 
@@ -211,9 +243,13 @@ app.post("/login", async function (req, res) {
         guesses.set(req.ip, guess);
 
         if (guess.until > Date.now()) {
+            await audit(req, username, "LOGIN_BLOCKED", "Too many attempts from this IP");
             return blockGuessing(res, username, guess.until);
         }
     }
+
+    await audit(req, username, "LOGIN_FAILED",
+                user ? "Wrong password" : "Unknown username");
 
     let message = "Invalid username or password.";
     const extra = { username: username };
@@ -226,6 +262,8 @@ app.post("/login", async function (req, res) {
             await query("UPDATE users SET wrong_tries = 0, locked_until = ? WHERE id = ?",
                         [extra.until, user.id]);
             message = "Account locked.";
+            await audit(req, user.username, "ACCOUNT_LOCKED",
+                        "Too many wrong passwords");
         } else {
             await query("UPDATE users SET wrong_tries = ? WHERE id = ?",
                         [tries, user.id]);
@@ -269,6 +307,7 @@ app.post("/signup", async function (req, res) {
         await query(
             "INSERT INTO users (username, password, created_at) VALUES (?, ?, ?)",
             [username, hashed, Date.now()]);
+        await audit(req, username, "SIGNUP", "New account created");
         message = "Account created successfully.";
         type = "success";
     }
@@ -300,7 +339,27 @@ app.get("/api/users", requireLogin, async function (req, res) {
     });
 });
 
-app.post("/logout", function (req, res) {
+app.get("/api/audit", requireLogin, async function (req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const rows = await query(
+        "SELECT id, username, event, detail, ip, created_at FROM audit_log " +
+        "ORDER BY id DESC LIMIT 50");
+
+    res.json(rows.map(function (row) {
+        return {
+            id: row.id,
+            username: row.username,
+            event: row.event,
+            detail: row.detail,
+            ip: row.ip,
+            createdAt: Number(row.created_at)
+        };
+    }));
+});
+
+app.post("/logout", async function (req, res) {
+    await audit(req, req.session.username, "LOGOUT", "");
     req.session.destroy(function () {
         res.redirect("/");
     });
