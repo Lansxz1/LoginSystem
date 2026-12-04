@@ -1,29 +1,83 @@
-
 const express = require("express");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
-const Database = require("better-sqlite3");
 const path = require("path");
 
 const app = express();
 
 app.set("trust proxy", 1);
 
-const db = new Database("database.db");
+const usePostgres = !!process.env.DATABASE_URL;
+let query;
+let pool = null;
 
-db.exec(
-    "CREATE TABLE IF NOT EXISTS users (" +
-    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-    "username TEXT UNIQUE NOT NULL COLLATE NOCASE, " +
-    "password TEXT NOT NULL, " +
-    "wrong_tries INTEGER DEFAULT 0, " +
-    "locked_until INTEGER DEFAULT 0)"
-);
+if (usePostgres) {
+    const { Pool } = require("pg");
+    const url = process.env.DATABASE_URL;
+
+    pool = new Pool({
+        connectionString: url,
+        ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false
+    });
+
+    query = async function (sql, params) {
+        let n = 0;
+        const result = await pool.query(sql.replace(/\?/g, function () {
+            n++;
+            return "$" + n;
+        }), params || []);
+        return result.rows;
+    };
+} else {
+    const Database = require("better-sqlite3");
+    const sqlite = new Database("database.db");
+
+    query = async function (sql, params) {
+        const stmt = sqlite.prepare(sql);
+        if (stmt.reader) return stmt.all(...(params || []));
+        stmt.run(...(params || []));
+        return [];
+    };
+}
+
+async function setupDatabase() {
+    if (usePostgres) {
+        await query(
+            "CREATE TABLE IF NOT EXISTS users (" +
+            "id SERIAL PRIMARY KEY, " +
+            "username TEXT NOT NULL, " +
+            "password TEXT NOT NULL, " +
+            "wrong_tries INTEGER DEFAULT 0, " +
+            "locked_until BIGINT DEFAULT 0, " +
+            "created_at BIGINT DEFAULT 0, " +
+            "last_login BIGINT DEFAULT 0)"
+        );
+        await query("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower " +
+                    "ON users (LOWER(username))");
+    } else {
+        await query(
+            "CREATE TABLE IF NOT EXISTS users (" +
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+            "username TEXT UNIQUE NOT NULL COLLATE NOCASE, " +
+            "password TEXT NOT NULL, " +
+            "wrong_tries INTEGER DEFAULT 0, " +
+            "locked_until INTEGER DEFAULT 0, " +
+            "created_at INTEGER DEFAULT 0, " +
+            "last_login INTEGER DEFAULT 0)"
+        );
+        for (const column of ["created_at", "last_login"]) {
+            try {
+                await query("ALTER TABLE users ADD COLUMN " + column +
+                            " INTEGER DEFAULT 0");
+            } catch (error) {}
+        }
+    }
+}
 
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static("public"));
 
-app.use(session({
+const sessionOptions = {
     secret: process.env.SESSION_SECRET || "change-this-to-any-long-random-text",
     resave: false,
     saveUninitialized: false,
@@ -33,7 +87,17 @@ app.use(session({
         sameSite: "lax",
         maxAge: 24 * 60 * 60 * 1000
     }
-}));
+};
+
+if (usePostgres) {
+    const PgStore = require("connect-pg-simple")(session);
+    sessionOptions.store = new PgStore({
+        pool: pool,
+        createTableIfMissing: true
+    });
+}
+
+app.use(session(sessionOptions));
 
 function sendPage(res, fileName) {
     res.sendFile(path.join(__dirname, "pages", fileName));
@@ -103,7 +167,7 @@ app.get("/", function (req, res) {
     sendPage(res, "login.html");
 });
 
-app.post("/login", function (req, res) {
+app.post("/login", async function (req, res) {
     const username = (req.body.username || "").trim();
     const password = req.body.password || "";
 
@@ -118,16 +182,19 @@ app.post("/login", function (req, res) {
         return blockGuessing(res, username, guess.until);
     }
 
-    const user = db.prepare("SELECT * FROM users WHERE username = ?").get(username);
+    const rows = await query(
+        "SELECT * FROM users WHERE LOWER(username) = LOWER(?)", [username]);
+    const user = rows[0];
 
-    if (user && user.locked_until > Date.now()) {
+    if (user && Number(user.locked_until) > Date.now()) {
         return goBack(res, "/", "Account locked.", "error",
-                      { username: username, until: user.locked_until });
+                      { username: username, until: Number(user.locked_until) });
     }
 
     if (user && bcrypt.compareSync(password, user.password)) {
-        db.prepare("UPDATE users SET wrong_tries = 0, locked_until = 0 WHERE id = ?")
-          .run(user.id);
+        await query(
+            "UPDATE users SET wrong_tries = 0, locked_until = 0, last_login = ? " +
+            "WHERE id = ?", [Date.now(), user.id]);
 
         req.session.username = user.username;
         return res.redirect("/welcome");
@@ -156,12 +223,12 @@ app.post("/login", function (req, res) {
 
         if (tries >= MAX_TRIES) {
             extra.until = Date.now() + LOCK_SECONDS * 1000;
-            db.prepare("UPDATE users SET wrong_tries = 0, locked_until = ? WHERE id = ?")
-              .run(extra.until, user.id);
+            await query("UPDATE users SET wrong_tries = 0, locked_until = ? WHERE id = ?",
+                        [extra.until, user.id]);
             message = "Account locked.";
         } else {
-            db.prepare("UPDATE users SET wrong_tries = ? WHERE id = ?")
-              .run(tries, user.id);
+            await query("UPDATE users SET wrong_tries = ? WHERE id = ?",
+                        [tries, user.id]);
 
             const left = MAX_TRIES - tries;
             message += " " + left + (left === 1 ? " attempt" : " attempts") + " left.";
@@ -175,7 +242,7 @@ app.get("/signup", function (req, res) {
     sendPage(res, "signup.html");
 });
 
-app.post("/signup", function (req, res) {
+app.post("/signup", async function (req, res) {
     const username = (req.body.username || "").trim();
     const password = req.body.password || "";
     const confirmPassword = req.body.confirmPassword || "";
@@ -194,12 +261,14 @@ app.post("/signup", function (req, res) {
         message = "Passwords do not match.";
     } else if (!terms) {
         message = "You must agree to the Terms and Conditions.";
-    } else if (db.prepare("SELECT id FROM users WHERE username = ?").get(username)) {
+    } else if ((await query("SELECT id FROM users WHERE LOWER(username) = LOWER(?)",
+                            [username])).length > 0) {
         message = "Username is already taken.";
     } else {
         const hashed = bcrypt.hashSync(password, 10);
-        db.prepare("INSERT INTO users (username, password) VALUES (?, ?)")
-          .run(username, hashed);
+        await query(
+            "INSERT INTO users (username, password, created_at) VALUES (?, ?, ?)",
+            [username, hashed, Date.now()]);
         message = "Account created successfully.";
         type = "success";
     }
@@ -212,14 +281,44 @@ app.get("/welcome", requireLogin, function (req, res) {
     sendPage(res, "logout.html");
 });
 
+app.get("/api/users", requireLogin, async function (req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const rows = await query(
+        "SELECT id, username, created_at, last_login FROM users ORDER BY id");
+
+    res.json({
+        me: req.session.username,
+        users: rows.map(function (row) {
+            return {
+                id: row.id,
+                username: row.username,
+                createdAt: Number(row.created_at),
+                lastLogin: Number(row.last_login)
+            };
+        })
+    });
+});
+
 app.post("/logout", function (req, res) {
     req.session.destroy(function () {
         res.redirect("/");
     });
 });
 
+app.use(function (error, req, res, next) {
+    console.error(error);
+    res.status(500).send("Something went wrong. Please try again.");
+});
+
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, "0.0.0.0", function () {
-    console.log("Server running on port " + PORT);
+setupDatabase().then(function () {
+    app.listen(PORT, "0.0.0.0", function () {
+        console.log("Server running on port " + PORT +
+                    (usePostgres ? " (PostgreSQL)" : " (SQLite)"));
+    });
+}).catch(function (error) {
+    console.error("Database setup failed:", error);
+    process.exit(1);
 });

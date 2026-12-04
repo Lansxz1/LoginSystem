@@ -2,15 +2,74 @@
     <head>
         <title>Logout</title>
         <link rel="stylesheet" href="/IAS.css">
+        <style>
+            .userTable { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+            .userTable th, .userTable td { padding: 6px 8px; border-bottom: 1px solid #ccc; text-align: left; }
+            .userTable tr.me { font-weight: bold; background: rgba(0, 128, 0, 0.12); }
+            .tableWrap { overflow-x: auto; }
+        </style>
     </head>
     <body>
 
         <div class="container">
 
             <h1 class="title">You are logged in.</h1>
+            <p class="subtitle" id="who">Loading...</p>
+
+            <div class="tableWrap">
+                <table class="userTable">
+                    <thead>
+                        <tr><th>#</th><th>Username</th><th>Created</th><th>Last login</th></tr>
+                    </thead>
+                    <tbody id="userRows"></tbody>
+                </table>
+            </div>
 
             <form action="/logout" method="post"><button class="button" type="submit">Logout</button></form>
 
         </div>
+
+        <script>
+            function formatTime(ms) {
+                return ms ? new Date(ms).toLocaleString() : "-";
+            }
+
+            function addCell(row, text) {
+                const cell = document.createElement("td");
+                cell.textContent = text;
+                row.appendChild(cell);
+            }
+
+            fetch("/api/users")
+                .then(function (response) {
+                    if (!response.ok) throw new Error("not logged in");
+                    return response.json();
+                })
+                .then(function (data) {
+                    document.getElementById("who").textContent =
+                        "Signed in as " + data.me + " - " + data.users.length +
+                        (data.users.length === 1 ? " account" : " accounts") +
+                        " in the database";
+
+                    const body = document.getElementById("userRows");
+
+                    data.users.forEach(function (user) {
+                        const row = document.createElement("tr");
+                        const isMe = user.username.toLowerCase() === data.me.toLowerCase();
+
+                        if (isMe) row.className = "me";
+
+                        addCell(row, user.id);
+                        addCell(row, user.username + (isMe ? " (you)" : ""));
+                        addCell(row, formatTime(user.createdAt));
+                        addCell(row, formatTime(user.lastLogin));
+                        body.appendChild(row);
+                    });
+                })
+                .catch(function () {
+                    document.getElementById("who").textContent =
+                        "Could not load the user list.";
+                });
+        </script>
     </body>
 </html>
