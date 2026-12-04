@@ -10,16 +10,6 @@
             <h1 class="title">You are logged in.</h1>
             <p class="subtitle" id="who">Loading...</p>
 
-            <h2 class="sectionTitle">Accounts</h2>
-            <div class="tableWrap">
-                <table class="dataTable">
-                    <thead>
-                        <tr><th>#</th><th>Username</th><th>Created</th><th>Last login</th></tr>
-                    </thead>
-                    <tbody id="userRows"></tbody>
-                </table>
-            </div>
-
             <h2 class="sectionTitle">Audit log (latest 50)</h2>
             <div class="tableWrap">
                 <table class="dataTable">
@@ -53,68 +43,43 @@
                 return "";
             }
 
-            function loadUsers() {
-                return fetch("/api/users")
-                    .then(function (response) {
-                        if (!response.ok) throw new Error("not logged in");
-                        return response.json();
-                    })
-                    .then(function (data) {
-                        document.getElementById("who").textContent =
-                            "Signed in as " + data.me + " - " + data.users.length +
-                            (data.users.length === 1 ? " account" : " accounts") +
-                            " in the database";
+            fetch("/api/me")
+                .then(function (response) {
+                    if (!response.ok) throw new Error("not logged in");
+                    return response.json();
+                })
+                .then(function (data) {
+                    document.getElementById("who").textContent =
+                        "Signed in as " + data.me;
+                })
+                .catch(function () {
+                    document.getElementById("who").textContent = "";
+                });
 
-                        const body = document.getElementById("userRows");
+            fetch("/api/audit")
+                .then(function (response) {
+                    if (!response.ok) throw new Error("failed");
+                    return response.json();
+                })
+                .then(function (events) {
+                    const body = document.getElementById("auditRows");
 
-                        data.users.forEach(function (user) {
-                            const row = document.createElement("tr");
-                            const isMe = user.username.toLowerCase() === data.me.toLowerCase();
-
-                            if (isMe) row.className = "me";
-
-                            addCell(row, user.id);
-                            addCell(row, user.username + (isMe ? " (you)" : ""));
-                            addCell(row, formatTime(user.createdAt));
-                            addCell(row, formatTime(user.lastLogin));
-                            body.appendChild(row);
-                        });
-                    })
-                    .catch(function () {
-                        document.getElementById("who").textContent =
-                            "Could not load the user list.";
-                    });
-            }
-
-            function loadAudit() {
-                fetch("/api/audit")
-                    .then(function (response) {
-                        if (!response.ok) throw new Error("failed");
-                        return response.json();
-                    })
-                    .then(function (events) {
-                        const body = document.getElementById("auditRows");
-
-                        events.forEach(function (item) {
-                            const row = document.createElement("tr");
-
-                            addCell(row, formatTime(item.createdAt));
-                            addCell(row, item.username || "-");
-                            addCell(row, item.event, eventClass(item.event));
-                            addCell(row, item.detail || "-");
-                            addCell(row, item.ip || "-");
-                            body.appendChild(row);
-                        });
-                    })
-                    .catch(function () {
+                    events.forEach(function (item) {
                         const row = document.createElement("tr");
-                        addCell(row, "Could not load the audit log.");
-                        document.getElementById("auditRows").appendChild(row);
-                    });
-            }
 
-            loadUsers();
-            loadAudit();
+                        addCell(row, formatTime(item.createdAt));
+                        addCell(row, item.username || "-");
+                        addCell(row, item.event, eventClass(item.event));
+                        addCell(row, item.detail || "-");
+                        addCell(row, item.ip || "-");
+                        body.appendChild(row);
+                    });
+                })
+                .catch(function () {
+                    const row = document.createElement("tr");
+                    addCell(row, "Could not load the audit log.");
+                    document.getElementById("auditRows").appendChild(row);
+                });
         </script>
     </body>
 </html>

@@ -320,8 +320,10 @@ app.get("/welcome", requireLogin, function (req, res) {
     sendPage(res, "logout.html");
 });
 
-app.get("/api/users", requireLogin, async function (req, res) {
-    res.set("Cache-Control", "no-store");
+    app.get("/api/me", requireLogin, function (req, res) {
+        res.set("Cache-Control", "no-store");
+        res.json({ me: req.session.username });
+    });
 
     const rows = await query(
         "SELECT id, username, created_at, last_login FROM users ORDER BY id");
